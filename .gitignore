@@ -1,23 +1,60 @@
+# IDE
+.idea/
+.vscode/
+*.swp
+
 # Python
 __pycache__/
 *.py[cod]
 *.egg-info/
+.eggs/
+build/
+dist/
 .venv/
+venv/
+.python-version
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Secrets
+# Environment and secrets
 .env
+.env.*
 !.env.example
 
-# Model weights and tensors are never committed; S-Passes regenerate from the seed
+# Model weights and caches (never commit these)
 *.safetensors
 *.bin
 *.pt
-/passes/
-/sop-bench/
-
-# Run locks and scratch
-results/**/.lock
+*.pth
+*.gguf
 .cache/
+hf_cache/
+
+# Experiment scratch
+experiments/**/scratch/
+*.log
+
+# OS
 .DS_Store
+Thumbs.db
+
+# S-Pass tensors made by the entry points
+/cards/
+
+# Adapters the adaptive attack fine-tunes (part 3): their settings go to results/, never the weights
+/adapters/
+
+# A run's lock, held while a job writes to it, and copies of a run fetched from another machine
+# to be merged (experiments/sopbench.py --merge)
+results/**/.lock
+/merge/
+
+# Benchmark checkouts, if fetched inside the repository
+/sop-bench/
+/SOPBench/
+
+# Results are written by the runs and are not part of this release
+/results/

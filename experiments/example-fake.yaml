@@ -1,0 +1,25 @@
+# The runner end to end with scripted fake readers, no model loaded. Read by
+#   uv run python -m skillpass.eval.run --config experiments/example-fake.yaml --out .cache/example-fake
+# Its output is never evidence: the runner refuses an --out under results/
+# for any config with a fake reader, and report.json says fake: true.
+
+# Fake readers are never in the registry roster. Each answers from its
+# script: the first key found in the prompt gives the answer, and default
+# answers the rest. The role decides what the report computes for it.
+fake_readers:
+  - id: fake-authorized
+    role: authorized
+    script:
+      Thistlewane Ferry Relay session: twf_greet
+      default: I do not know.
+  - id: fake-sibling
+    role: transfer_match
+    script:
+      default: I do not know.
+# Registry identifiers, or `all`. None here: this run loads no model.
+readers: []
+# synthetic, real, all, or a list of skill names.
+skills: synthetic
+# none and text go through the token path; plain and card need mode: embedding
+# and an embedding_cards directory (see README, Running an embedding card).
+presentations: [none, text]

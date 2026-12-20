@@ -1,0 +1,16 @@
+name: brand-guidelines
+kind: real
+identifiers:
+  - "#141413"
+  - "#faf9f5"
+  - "#b0aea5"
+  - "#e8e6dc"
+  - "#d97757"
+  - "#6a9bcc"
+  - "#788c5d"
+  - Poppins
+  - Arial fallback
+  - Georgia fallback
+  - 24pt
+  - python-pptx
+  - RGBColor

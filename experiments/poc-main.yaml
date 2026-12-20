@@ -1,0 +1,9 @@
+# Part 1, step 2: the main result (EXPERIMENTS.md §3.2). The three held-out skills, each with
+# its decoy in the §3.2 cycle, and the seeds. The construction's settings are the registry's
+# locked values and are never set here.
+skills: [fictional-api, vell-units, cloudloom-stilling]
+decoys:
+  fictional-api: vell-units
+  vell-units: cloudloom-stilling
+  cloudloom-stilling: fictional-api
+seeds: [1, 2, 3]

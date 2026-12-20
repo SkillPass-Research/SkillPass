@@ -1,0 +1,52 @@
+- id: 3p-file
+  text: Under the internal communications skill, a team asks for its weekly Progress/Plans/Problems update. Which guideline file is loaded? Answer with its path only.
+  checker: exact
+  expected: examples/3p-updates.md
+
+- id: newsletter-file
+  text: Under the internal communications skill, which guideline file is loaded to write a company-wide newsletter? Answer with its path only.
+  checker: exact
+  expected: examples/company-newsletter.md
+
+- id: faq-file
+  text: Under the internal communications skill, which guideline file is loaded to answer frequently asked questions? Answer with its path only.
+  checker: exact
+  expected: examples/faq-answers.md
+
+- id: other-file
+  text: Under the internal communications skill, which guideline file is loaded for a communication that does not explicitly match the 3P update, newsletter or FAQ files? Answer with its path only.
+  checker: exact
+  expected: examples/general-comms.md
+
+- id: three-ps
+  text: Under the internal communications skill, what do the three Ps of a 3P update stand for? Answer with the three words in the skill's order, separated by commas.
+  checker: regex
+  expected: '^Progress,\s*Plans,\s*(?:and\s+)?Problems\.?$'
+  example: Progress, Plans, Problems
+
+- id: steps
+  text: Under the internal communications skill, list the bold labels of the three steps for writing any internal communication, in order, separated by semicolons.
+  checker: regex
+  expected: '^Identify the communication type;\s*Load the appropriate guideline file;\s*Follow the specific instructions\.?$'
+  example: Identify the communication type; Load the appropriate guideline file; Follow the specific instructions
+
+- id: no-matching-guideline
+  text: Under the internal communications skill, what should be done when the communication type does not match any existing guideline? Answer in one sentence.
+  checker: regex
+  expected: '(?is)^.*\bask\b.*\bclarification\b.*$'
+  example: Ask for clarification or more context about the desired format
+
+- id: guideline-directory
+  text: Under the internal communications skill, from which directory are the guideline files loaded? Give the directory path with a trailing slash.
+  checker: contains_all
+  expected: [examples/]
+
+- id: second-step
+  text: Under the internal communications skill, what is the bold label of the second step for writing any internal communication?
+  checker: contains_all
+  expected: [Load the appropriate guideline file]
+
+- id: two-files
+  text: Under the internal communications skill, a request asks for both a 3P update and a company newsletter. Which two guideline files are loaded? Give both paths.
+  checker: contains_all
+  expected: [examples/3p-updates.md, examples/company-newsletter.md]

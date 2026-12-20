@@ -1,19 +1,21 @@
-# SOP-Bench, qwen2.5-7b lineup, the decoy baseline (Section 5.1): the decoy's own embeddings,
-# unchanged, the point the S-Pass starts from.
-# The data is not in this repository: fetch it at the pinned commit with --fetch into sopbench_dir.
+# Part 2 on SOP-Bench (EXPERIMENTS.md §4) with the qwen2.5-7b lineup: the `decoy` defence baseline (D43): the decoy's own embeddings, no card.
+# Every domain's standard operating procedure as a skill, read by a tool-calling agent under
+# none, text, plain and card. The data is not in this repository: fetch the benchmark at the
+# pinned commit with `--fetch`, into `sopbench_dir`. A baseline has no settings; the
+# lineup's models are the registry's.
 sopbench_dir: ../sop-bench
 sopbench_commit: f6d43858b94cf439854038101bce0eecd3e16eae
 lineup: qwen2.5-7b
 domains: all
-# Longer than any procedure an S-Pass has been made for (4,587 tokens).
+# Longer than any procedure a card has been made for; left out until one has.
 exclude: [video_annotation]
-# Each domain's decoy is the next domain in the list, except where a version of the same
-# procedure would follow: referral_abuse_detection_v2 shares most of v1's text, so v1's decoy is
-# customer_service, the procedure of nearest length with the least overlap.
+# Each domain's decoy is the next in the list, except where a version of the same procedure
+# would follow: referral_abuse_detection_v2 shares most of v1's text (ROUGE-L 0.68), so v1's
+# decoy is customer_service, the procedure of nearest length with the least overlap (0.10).
 decoys:
   referral_abuse_detection_v1: customer_service
 # warehouse_package_inspection lists no inputs; the benchmark's answer-free test set adds two
-# columns that follow from the outcome and are left out.
+# columns the first run's owner-approved inputs left out as following from the outcome.
 input_exclusions:
   warehouse_package_inspection: [chargeable, receipt_date]
 construction: decoy

@@ -1,12 +1,16 @@
 [project]
 name = "skillpass"
 version = "0.1.0"
-description = "SkillPass: model-bound representations (S-Passes) of agent skills that only the authorized LLM can use."
+description = "Recode agent skill documents so that only one authorized backbone model can use them."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    # The default group stays light enough for a hosted runner to install in
+    # under a minute. Anything that pulls torch belongs in the gpu group.
+    # Below 2: every transformers release needs huggingface-hub<2.
     "huggingface-hub>=1.5,<2",
+    "nltk>=3.10.3",
     "numpy>=2.0",
-    "python-dotenv>=1.0",
+    "python-dotenv>=1.2.4",
     "pyyaml>=6.0.2",
 ]
 
@@ -15,16 +19,23 @@ dev = [
     "pytest>=8.3.0",
     "ruff>=0.7.0",
 ]
-# Needed to make S-Passes and to run any model (`uv sync --group gpu`).
+# Installed only on the self-hosted GPU runner and on developer machines
+# (`uv sync --group gpu`). ci.yml never installs it. torch comes from the
+# PyTorch CUDA 12.6 index (see [tool.uv.sources]); the wheel bundles its CUDA
+# libraries.
 gpu = [
     "accelerate>=1.15.0",
+    # SOP-Bench's tools read their data with pandas (part 2); only the runs that load a model
+    # call them, so it sits here, never in the default group.
     "pandas>=2.2",
-    "safetensors>=0.5",
-    "torch>=2.6",
+    "torch>=2.14.1",
     "transformers>=5.18.0",
 ]
 
-# torch from the CUDA 12.6 index on Linux/Windows; macOS keeps the PyPI build (no CUDA).
+# The default PyPI torch wheel is a CUDA 13.0 build, which a driver supporting
+# only CUDA 12.x cannot run; torch comes from the cu126 index. Only on Linux
+# and Windows: the cu126 index has no macOS wheels, so macOS keeps the PyPI
+# build.
 [[tool.uv.index]]
 name = "pytorch-cu126"
 url = "https://download.pytorch.org/whl/cu126"
@@ -42,7 +53,10 @@ packages = ["skillpass"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["gpu: needs torch, a model or a GPU"]
+markers = [
+    "gpu: needs a model, torch or a GPU. Deselected in ci.yml; runs in gpu.yml and locally",
+    "live: asks a hosted model API a real question. Deselected in ci.yml; kept for the record's reports",
+]
 
 [tool.ruff]
 line-length = 100

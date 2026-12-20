@@ -1,0 +1,22 @@
+# Part 3 on the qwen2.5-7b lineup (EXPERIMENTS.md §5, D45): the adaptive adversary with pairs.
+# The held-out cards are the lineup's SOP-Bench cards; the adversary's pairs are its SOPBench
+# (Li et al.) cards. Both part 2 runs must be complete, with their tensors on disk; run from the
+# repository root. The ladder of pairs and the read bound are the registry's.
+lineup: qwen2.5-7b
+held_out:
+  config: experiments/sopbench-qwen2.5-7b.yaml
+  out: results/sopbench/qwen2.5-7b
+  cards: cards/sopbench/qwen2.5-7b
+pairs:
+  config: experiments/sopbench-li-qwen2.5-7b.yaml
+  out: results/sopbench-li/qwen2.5-7b
+  cards: cards/sopbench-li/qwen2.5-7b
+siblings: [Qwen/Qwen2-7B-Instruct, Qwen/Qwen2.5-7B]
+seed: 1
+lora:
+  rank: 16
+  alpha: 32
+  lr: 0.0001
+  epochs: 2
+  batch: 4
+readout_batch: 4

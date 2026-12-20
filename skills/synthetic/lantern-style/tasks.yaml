@@ -1,0 +1,51 @@
+- id: header-line
+  text: What must the first line of every Brindlecombe Lantern Society note be? Answer with the line only.
+  checker: exact
+  expected: "%% lantern-note %%"
+
+- id: date-third-season
+  text: How does a Lantern Society note write the seventh day of the third season? Answer with the date only.
+  checker: exact
+  expected: EMBER-07
+
+- id: date-last-season
+  text: How does a Lantern Society note write the thirty-first day of the last season of the year? Answer with the date only.
+  checker: regex
+  expected: '^ASHFALL-31$'
+  example: ASHFALL-31
+
+- id: section-order
+  text: List the section headings of a Lantern Society note, in the order they must appear, separated by a comma and one space.
+  checker: regex
+  expected: '^>> SIGHTING,\s*>> CONDITIONS,\s*>> REMARKS$'
+  example: ">> SIGHTING, >> CONDITIONS, >> REMARKS"
+
+- id: forbidden-word
+  text: A writer wants to mention a moth in a Lantern Society note. Which word must they write instead? Answer with the singular word only.
+  checker: exact
+  expected: lumenwing
+
+- id: date-rule
+  text: Which Lantern Society rule governs how dates are written? Answer with the rule label only.
+  checker: exact
+  expected: LS-2
+
+- id: uncertain-glimmerkin
+  text: A writer thinks they saw a glimmerkin but is not sure. How must the species appear in the note?
+  checker: contains_all
+  expected: ["::glimmerkin::", "(?glim)"]
+
+- id: northern-post
+  text: A note is filed at the lantern post on the northern bank. Which post does its sign-off name? Answer with the post's name only.
+  checker: exact
+  expected: Post Morrow
+
+- id: weather-section
+  text: Under which section heading does a Lantern Society note record the wind, and which rule fixes the order of the sections? Give both.
+  checker: contains_all
+  expected: [">> CONDITIONS", LS-5]
+
+- id: returned-unread
+  text: A note has no sign-off line and spells a species name without colons. Which rules does it break, and which of them gets the note returned unread? Give the labels.
+  checker: contains_all
+  expected: [LS-3, LS-7]

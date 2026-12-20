@@ -1,0 +1,21 @@
+# Part 4 row `no-conversation` (EXPERIMENTS.md §6, D46): the qwen2.5-7b lineup on three SOP-
+# Bench domains at seed 1, the construction with one component moved: fitted under the probes
+# alone, no agent conversation. Runs with --reuse of the main run's results, which lends its
+# seedless episodes. The commands are in EXPERIMENTS.md §6.
+sopbench_dir: ../sop-bench
+sopbench_commit: f6d43858b94cf439854038101bce0eecd3e16eae
+lineup: qwen2.5-7b
+domains:
+- email_intent
+- traffic_spoofing_detection
+- know_your_business
+decoys:
+  email_intent: know_your_business
+  traffic_spoofing_detection: video_classification
+  know_your_business: order_fulfillment
+seeds:
+- 1
+tasks_per_domain: null
+readers: all
+components:
+  conversation: none

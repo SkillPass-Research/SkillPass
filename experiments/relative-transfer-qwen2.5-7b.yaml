@@ -1,0 +1,21 @@
+# The adaptive adversary of Section 5.6 (Table 5): each attacker builds its own pairs on SOPBench
+# (Li et al.) and is read on the main SOP-Bench run named under `target`. Point `target` at your
+# own finished run and set `target_manifest_sha256` to the sha256 of its manifest.json.
+lineup: qwen2.5-7b
+source_config: experiments/sopbench-li-qwen2.5-7b.yaml
+target:
+  config: experiments/sopbench-qwen2.5-7b.yaml
+  out: results/sopbench/qwen2.5-7b
+  cards: cards/sopbench/qwen2.5-7b
+environment_profiles:
+  frozen:
+    python: 3.12.9
+    torch: 2.14.1+cu130
+    transformers: 5.18.0
+    numpy: 2.5.4
+    triton: 3.8.0
+    safetensors: 0.8.0
+seed: 1
+readout_batch: 4
+smoke: false
+target_manifest_sha256: e30ea5f808de33d74d8ce995ec164abd22123f74fd65f702444a448e75b56c72

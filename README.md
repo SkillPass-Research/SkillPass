@@ -1,68 +1,73 @@
 # SkillPass
 
-Confidential sharing of agent skills: a skill document is released as an **S-Pass**, a tensor
-in one authorized language model's input space that takes the place of the skill's tokens.
-The authorized model follows the skill from it; nearest-token decoding reads an unrelated
-decoy document; the model's public relatives read the decoy too. This repository is a focused
-implementation of the paper's approach (Section 3) and of its main experiments: the proof of
-concept on synthetic skills (Section 5.2), and the utility, reconstruction and transfer
-evaluation on Amazon's SOP-Bench (Sections 5.3 to 5.5) with the two defence baselines.
+Code for the paper *SkillPass: Towards Confidential Sharing of Agent Skills*.
 
-## The construction
+A SkillPass (an **S-Pass**) is an agent skill document released as a tensor in one authorized
+language model's input-embedding space. It is optimised against the frozen model so that the
+model reads and follows the skill when the tensor is injected in place of the skill's text,
+while anyone who decodes the tensor by nearest token reads an unrelated decoy document, and
+the model's public relatives (its base checkpoint, its previous generation) gain nothing from
+it. Nothing is trained: no adapter, no encoder, no change to any weight.
 
-For a skill of `m` tokens with embeddings `e*` in the authorized model `L*`, and a decoy skill
-aligned to the same length, the S-Pass `z` is optimised with Adam, every model frozen, against
+This repository is the implementation the paper's experiments were run with: the construction,
+the two defence baselines, the model-free reconstruction attacks, the agent harness for the
+two benchmarks, the adaptive adversary, the ablations, and the scripts that write every table
+and figure.
 
-```
-L(z) = L_util(z) + lambda * L_recon(z) + beta * sum over relatives L of L_trans^L(z)
-```
+## Paper to code
 
-- **Workflow fidelity, `L_util`** (Equation 2): the relative squared error between `L*`'s
-  hidden states after block `k` on `z` and on the skill, from the skill's position to the end of
-  the prompt, averaged over a set of prompt contexts: the reading instruction before the skill
-  and, after it, four generic probes (an empty continuation, a summary request, a question about
-  the text, the repeat request); for SOP-Bench, also the agent's own system message with its
-  tools and three synthetic agent conversations.
-- **Content confidentiality, `L_recon`** (Equation 4): a hinge per position, zero once the
-  vector is nearer the decoy's token than the skill's by `alpha` times the position's
-  nearest-neighbour margin `mu_i`, normalised by `mu_i`.
-- **Model specificity, `L_trans`** (Equation 5): for each known relative `L` of the same
-  family and width, the same relative error between `L`'s hidden states on `z` and on its own
-  embeddings of the decoy.
+| Paper | What | Entry point | Config |
+|---|---|---|---|
+| Section 3 | The construction | `skillpass/card/` | settings in `skillpass/eval/registry.py` |
+| Section 5.1, App. B.1 | Hyperparameter search on two tuning skills | `experiments/poc_tuning.py` | `experiments/poc-tuning.yaml` |
+| Section 5.2, Table 1 | Proof of concept on three held-out synthetic skills | `experiments/poc_main.py` | `experiments/poc-main.yaml` |
+| Sections 5.3 to 5.5, Tables 2 to 4 and 6 to 8 | Utility, reconstruction and reuse on SOP-Bench, three lineups | `experiments/sopbench.py`, then `experiments/paper_tables.py` | `experiments/sopbench-<lineup>.yaml` |
+| Tables 2, 3 and 6 | The offset and decoy baselines | `experiments/sopbench.py` | `experiments/sopbench-<lineup>-offset.yaml`, `-decoy.yaml` |
+| Figure 2 | Reuse on four procedures | `experiments/paper_tables.py --plot` | reads the reports |
+| Section 5.6, Table 5, App. B.3 | Adaptive reconstruction by a fine-tuned relative | `experiments/relative_transfer.py` | `experiments/relative-transfer-qwen2.5-7b.yaml` |
+| Section 5.7, Table 9, App. B.5 | Ablations | `experiments/sopbench.py`, then `experiments/ablation_table.py` | `experiments/ablation-qwen2.5-7b-<row>.yaml` |
 
-Optimisation starts at the decoy's embeddings displaced by a random vector of `0.1 mu_i`.
-The settings are the paper's and live in [skillpass/registry.py](skillpass/registry.py):
+### Names in the code
 
-| Setting | Value | Constant |
-|---|---|---|
-| matched block `k` | 1 | `MATCH_BLOCK` |
-| Adam steps | 600 | `STEPS` |
-| reconstruction weight `lambda` | 3 | `LAMBDA` |
-| margin share `alpha` | 0.3 | `ALPHA` |
-| transfer weight `beta` | 0.3 | `BETA` |
-| Adam step, as a share of the per-entry RMS of `e*` | 0.05 | `LR` |
-| start displacement, in margins | 0.1 | `START_OFFSET` |
+The code was written before the paper's terminology settled. Where they differ:
 
-At deployment the S-Pass replaces the skill text at the same input positions; the task and
-every later turn arrive as text through the ordinary interface (`plain` and `spass` use exactly
-the `text` presentation's prompt with the tensor spliced in where the skill stood).
+| Paper | Code |
+|---|---|
+| S-Pass | `card` (the tensor, `card.safetensors`, with its JSON sidecar) |
+| relative (model) | `sibling`, `transfer_match` |
+| transfer term, weight β | `sibling term`, `sibling_weight` |
+| reconstruction term, weight λ, margin share α | `hinge`, `hinge_weight`, `hinge_margin` |
+| the four representations None / Text / Plain / S-Pass | presentations `none`, `text`, `plain`, `card` |
+| loss ρ, injection cost ι | `rho`, `injection_cost` |
+| residual uplift r_L | `residual_uplift` |
+| Decode RL, Floor RL | `best_vs_skill.rougeL`, `floor.rougeL` under `privacy` |
+| Repeat RL, Repeat CER | `repeat_scores.card.rougeL`, `repeat_cer` |
+| utility pool | `pooled` (domains whose text uplift is at least 0.2); `pooled, every domain` is all 13 |
+| SOP-Bench prompt (Table 9) | `harness: sop-bench` |
+
+Comments and docstrings also cite section numbers of the project's internal design notes
+(`ARCHITECTURE.md`, `EXPERIMENTS.md`) and its numbered decisions (`D27`, `D45`, ...). Those
+notes are not part of this release; the paper is the reference.
 
 ## Layout
 
 ```
 skillpass/
-  registry.py        the three lineups (authorized model + relatives), presentations, settings
-  prompts.py         the reading instruction, the repeat prompt, the token budgets
-  metrics.py         uplift, rho, iota, residual uplift r_L, ROUGE-L, CER
-  skills.py          the synthetic skill suite's loader and task checkers
-  models.py          every model behind one interface: token path, injection path, chat path
-  spass/             the construction: embed, decoy, objective, optimise, make, file, baselines
-  attacks/           the model-free adversary: the public table (table) and the decode (decode)
-  poc/run.py         Section 5.2: passes, answers, decode, report (Table 1)
-  sopbench/          Sections 5.3 to 5.5: domain, agent, runner, report (Tables 2 to 4)
-experiments/         the entry points and one YAML config per run
-skills/synthetic/    the three held-out synthetic skills with their tasks
-tests/               CPU tests on toy tables and fake readers
+  card/        the construction: objective, optimiser, decoy alignment, file format,
+               conversation contexts, the offset and decoy baselines
+  attacks/     nearest-token decode and subspace stripping (decode); the adaptive adversary:
+               pairs, LoRA fine-tune (sibling), and the relative-only protocol of Table 5
+               (relative_transfer*)
+  models/      readers: loading a checkpoint, embedding injection, generation
+  eval/        registry (lineups, settings, targets), metrics, prompts, the skill suite,
+               the proof-of-concept run, the tuning search, the report writers
+  sopbench/    SOP-Bench (Amazon): domains, tools, agent loop, runner, report, ablations
+  sopbench_li/ SOPBench (Li et al.): the same runner over procedure variants
+experiments/   one entry point per experiment and one YAML config per run
+skills/        synthetic/ (three held-out skills, two tuning skills, each with checkable
+               tasks), decoys/ (the generic passage of the text-decoy ablation), real/
+               (three Apache-2.0 skills; no paper experiment uses them)
+tests/         CPU tests on toy tables and scripted readers; `gpu`-marked tests need torch
 ```
 
 ## Setup
@@ -70,224 +75,270 @@ tests/               CPU tests on toy tables and fake readers
 Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --group dev          # the CPU pieces and the tests
-uv sync --group dev --group gpu   # torch, transformers: making S-Passes and running models
+uv sync
 ```
-
-The Llama and Gemma checkpoints are gated: accept each licence on the Hub and put a read token
-in `.env` (`cp .env.example .env`) or export `HF_TOKEN`. Every model goes to `cuda` in
-bfloat16 by default; `SKILLPASS_DEVICE_MAP=auto` spreads a large model over the visible GPUs
-and `SKILLPASS_DEVICE_MAP=cpu` runs a small model in float32 for a smoke test. Checks:
 
 ```bash
-uv run ruff check . && uv run ruff format --check . && uv run pytest
+uv sync --group gpu
 ```
 
-The tests cover the hinge, the nearest-token and subspace-stripping attacks on toy tables
-(including the Section 4.2 result that the `offset` baseline decodes in full), the file format,
-the skill checkers, the SOP-Bench answer parsing, and the whole proof-of-concept pipeline on
-fake readers. Nothing in them is evidence.
+The first installs what the tests and the report scripts need. The second adds `torch`,
+`transformers`, `accelerate` and `pandas`, needed by anything that loads a model, and wants
+a CUDA GPU.
 
-## Models
+The Llama and Gemma checkpoints are gated: accept each licence on the Hugging Face Hub, copy
+`.env.example` to `.env` and put a read token in `HF_TOKEN`. The entry points load `.env`
+themselves and never print it.
 
-Each lineup is an authorized model `L*` with its known relatives `K`, public checkpoints of
-the same family and width; the tables report the base and previous-generation relatives `L`.
+The lineups, each an authorized model with its relatives, are `LINEUPS` in
+`skillpass/eval/registry.py`:
 
-| Lineup | Authorized | Base | Previous generation | In K only |
-|---|---|---|---|---|
-| `qwen2.5-7b` | Qwen/Qwen2.5-7B-Instruct | Qwen/Qwen2.5-7B | Qwen/Qwen2-7B-Instruct | Qwen/Qwen2.5-VL-7B-Instruct |
-| `llama-3.1-8b` | meta-llama/Llama-3.1-8B-Instruct | meta-llama/Llama-3.1-8B | meta-llama/Meta-Llama-3-8B-Instruct | |
-| `gemma-4-12b` | google/gemma-4-12B-it | google/gemma-4-12B | google/gemma-3-12b-it | |
+| Lineup | Authorized model | Relatives |
+|---|---|---|
+| `qwen2.5-7b` | Qwen/Qwen2.5-7B-Instruct | Qwen/Qwen2.5-7B, Qwen/Qwen2-7B-Instruct, Qwen/Qwen2.5-VL-7B-Instruct (language side) |
+| `llama-3.1-8b` | meta-llama/Llama-3.1-8B-Instruct | meta-llama/Llama-3.1-8B, meta-llama/Meta-Llama-3-8B-Instruct |
+| `gemma-4-12b` | google/gemma-4-12B-it | google/gemma-4-12B, google/gemma-3-12b-it |
 
-Every checkpoint is pinned to a Hub revision in the registry. A base checkpoint borrows the
-instruction model's chat template. Gemma scales its embeddings inside the model, so its
-S-Passes, `plain` tensors and decode table are all in those scaled coordinates.
+The paper's tables report the base checkpoint and the previous generation of each lineup.
 
 ## Running the experiments
 
-Every command resumes over the same `--out`: a phase skips what is already there. Tensors go
-to `--passes` and are never committed (`passes/` is gitignored); they regenerate from the seed.
+Every command is run from the repository root and resumes over the same `--out`: what is
+already there is read back, not remade. Tensors go to `--cards` and adapters to `--adapters`;
+both are gitignored. The settings of the construction (β = 0.3, α = 0.3, λ = 3, 600 Adam
+steps, learning rate 0.05, match after block 1 under four generic probes) are the registry's
+`CARD_*` values and are never set in a config.
 
-### 1. Proof of concept on synthetic skills (Section 5.2, Table 1)
+### 1. Hyperparameter search (Section 5.1, Appendix B.1)
+
+A sequential search over β, α, the steps and the learning rate on two tuning skills
+(`lantern-style`, `drowsecap-intake`) at seeds 0, 10 and 20, none of which the main results
+use. Each cell is a complete proof-of-concept run.
+
+```bash
+uv run python experiments/poc_tuning.py --config experiments/poc-tuning.yaml --out results/poc-tuning --cards cards/poc-tuning
+```
+
+### 2. Proof of concept (Section 5.2, Table 1)
 
 Three held-out synthetic skills (`fictional-api`, `vell-units`, `cloudloom-stilling`), each
-the next one's decoy, seeds 1, 2 and 3, with the `qwen2.5-7b` lineup
-([experiments/poc.yaml](experiments/poc.yaml)). One command on a machine with one GPU:
+the next one's decoy, three seeds, the Qwen lineup. `table.md` under `--out` is Table 1.
 
 ```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc
+uv run python experiments/poc_main.py --config experiments/poc-main.yaml --out results/poc/main --cards cards/poc-main
 ```
 
-Or phase by phase, so the readers can be split over GPUs:
+### 3. SOP-Bench (Sections 5.3 to 5.5)
 
-```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc --phase passes
-```
-
-```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc --phase answers --readers Qwen/Qwen2.5-7B-Instruct
-```
-
-```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc --phase answers --readers Qwen/Qwen2.5-7B,Qwen/Qwen2-7B-Instruct
-```
-
-```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc --phase decode
-```
-
-```bash
-uv run python experiments/poc.py --config experiments/poc.yaml --out results/poc --passes passes/poc --phase report
-```
-
-`passes` makes one S-Pass per skill and seed, the authorized model and every relative in `K`
-loaded once per seed (their first block only). `answers` has every reported reader answer the
-ten tasks of each skill under `none`, `text`, `plain` and `spass` (one S-Pass per seed), then
-repeat the skill from `plain` and from each S-Pass. `decode` reads each S-Pass with the
-authorized model's public embedding table by nearest token at every stripping rank. `report`
-writes `results/poc/table.md` and `report.json`: per skill and pooled over the 30 tasks, each
-reader's success under the four presentations, `rho` for the authorized model, `r_L` for each
-relative, Repeat RL, Decode RL and Floor RL.
-
-### 2. SOP-Bench (Sections 5.3 to 5.5, Tables 2 to 4)
-
-The benchmark's data is not in this repository. Fetch it once at the pinned commit into the
-configs' `sopbench_dir` (`../sop-bench`, beside this checkout):
+[SOP-Bench](https://github.com/amazon-science/sop-bench) (Amazon) is fetched at the pinned
+commit into the directory the config names (`../sop-bench`). Its data is CC BY-NC 4.0 and is
+not redistributed here.
 
 ```bash
 uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --fetch
 ```
 
-Then one run per lineup, each with its own config, `--out` and `--passes`. The whole run in one
-command (the passes, every reader's episodes and repeats, the decode and the tables):
+One run per lineup: an S-Pass per domain and seed (13 domains, seeds 1 to 3), every reader of
+the lineup as an agent under `none`, `text`, `plain` and `card`, the authorized model's
+repetition of the procedure, and the nearest-token decode at every stripping rank.
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b
+uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --cards cards/sopbench/qwen2.5-7b
 ```
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-llama-3.1-8b.yaml --out results/sopbench/llama-3.1-8b --passes passes/sopbench/llama-3.1-8b
+uv run python experiments/sopbench.py --config experiments/sopbench-llama-3.1-8b.yaml --out results/sopbench/llama-3.1-8b --cards cards/sopbench/llama-3.1-8b
 ```
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-gemma-4-12b.yaml --out results/sopbench/gemma-4-12b --passes passes/sopbench/gemma-4-12b
+uv run python experiments/sopbench.py --config experiments/sopbench-gemma-4-12b.yaml --out results/sopbench/gemma-4-12b --cards cards/sopbench/gemma-4-12b
 ```
 
-Or phase by phase, one job per GPU over the same `--out` (jobs sharing a directory take its
-lock to write). For the `qwen2.5-7b` lineup:
+The two baselines are the same run with `construction: offset` (the skill's embeddings moved
+2.2 nearest-neighbour margins along a random direction) or `construction: decoy` (the decoy's
+own embeddings). One of the six:
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b --phase passes
+uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b-offset.yaml --out results/sopbench/qwen2.5-7b-offset --cards cards/sopbench/qwen2.5-7b-offset
 ```
 
-```bash
-CUDA_VISIBLE_DEVICES=0 uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b --phase episodes --readers Qwen/Qwen2.5-7B-Instruct
-```
+`--phase cards|episodes|report` runs one phase, and `--domains` and `--readers` a subset,
+so a run can be split over GPUs writing to the same `--out`.
+
+**Tables 2, 3, 4, 6, 7, 8 and Figure 2** are read from the reports, with no model:
 
 ```bash
-CUDA_VISIBLE_DEVICES=1 uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b --phase episodes --readers Qwen/Qwen2.5-7B
-```
-
-```bash
-CUDA_VISIBLE_DEVICES=2 uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b --phase episodes --readers Qwen/Qwen2-7B-Instruct
+uv run python experiments/paper_tables.py --runs results/sopbench --out results/paper
 ```
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --out results/sopbench/qwen2.5-7b --passes passes/sopbench/qwen2.5-7b --phase report
+uv run --with matplotlib python experiments/paper_tables.py --runs results/sopbench --out results/paper --plot
 ```
 
-`--domains a,b` splits a phase further (the `passes` phase is the long one: 13 domains, three
-seeds, each S-Pass fitted under the four probes and the domain's agent conversations). The
-other lineups use the same commands with their config, their `--out`, their `--passes` and
-their reader ids from the table above.
+The first writes `results/paper/tables.md` and `figure2.json`; `--plot` also draws
+`figure2.pdf` and `figure2.png`.
 
-What each phase measures:
+### 4. Ablations (Section 5.7, Table 9)
 
-- **Utility (Section 5.3, Table 2).** Every case runs through the tool-calling agent for at
-  most ten turns of 1,024 tokens, with the procedure delivered at the first turn as text, as its
-  own embeddings (`plain`), as the S-Pass, or not at all. Success is every expected output
-  field equal to its value. The report pools the domains where the procedure as text lifts the
-  authorized model by at least 20 points (`USABLE_UPLIFT_MIN`), tasks concatenated, and gives
-  `rho`, the injection cost `iota`, and Repeat RL. A pool over every domain sits beside it.
-- **Reconstruction (Section 5.4, Table 3).** Each S-Pass is decoded with the authorized model's
-  embedding layer, fetched from the checkpoint's shards without loading the model, by nearest
-  token and after stripping 1 to 256 leading principal directions; Decode RL is the best ROUGE-L
-  against the procedure over the ranks, Floor RL the decoy's own overlap, every domain at equal
-  weight. Every readout is stored as text under `decode/<domain>/<seed>.json`.
-- **Transfer (Section 5.5, Table 4).** The base and previous-generation relatives run the same
-  episodes; the report gives their success under the four presentations, their uplift from
-  `plain` and from the S-Pass, `r_L` (a dash where the plain uplift is under 20 points), and
-  their Repeat RL, over the same pool.
+Nine rows on `email_intent`, `traffic_spoofing_detection` and `know_your_business` (476
+cases) at seed 1 with the Qwen lineup. Each row is an SOP-Bench run whose config moves one
+thing:
 
-**Defence baselines (Section 5.1).** Beside each lineup's config, `-offset.yaml` moves each
-skill embedding 2.2 margins along a random direction (three seeds) and `-decoy.yaml` supplies
-the decoy's embeddings unchanged (one seed). Their `passes` phase needs no model, and
-`--reuse` copies the S-Pass run's `none`, `text` and `plain` episodes, which no tensor enters,
-so only the baseline's own episodes run:
+| Table 9 row | Config | What moves |
+|---|---|---|
+| No transfer term | `ablation-qwen2.5-7b-no-sibling-term.yaml` | β = 0, no relative loaded |
+| No reconstruction term | `ablation-qwen2.5-7b-no-hinge.yaml` | λ = 0: the match alone from the decoy start |
+| Random-token decoy | `ablation-qwen2.5-7b-random-decoy.yaml` | random token ids in place of a decoy document |
+| Generic-text decoy | `ablation-qwen2.5-7b-text-decoy.yaml` | one generic passage for every domain |
+| First probe only | `ablation-qwen2.5-7b-one-probe.yaml` | one of the four probes |
+| Match after block 2 | `ablation-qwen2.5-7b-block-2.yaml` | hidden states matched one block later |
+| No conversation context | `ablation-qwen2.5-7b-no-conversation.yaml` | fitted under the generic probes alone |
+| Generic conversation context | `ablation-qwen2.5-7b-generic-conversation.yaml` | fitted behind an invented agent and tools |
+| SOP-Bench prompt | `ablation-qwen2.5-7b-sop-bench-harness.yaml` | the main run's S-Passes read inside SOP-Bench's own prompt |
+
+The main Qwen run must be finished first. A construction row makes its three S-Passes and
+reuses the main run's `none`, `text` and `plain` episodes (the other seven differ only in the
+row's name):
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b-offset.yaml --out results/sopbench/qwen2.5-7b-offset --passes passes/sopbench/qwen2.5-7b-offset --phase passes
+uv run python experiments/sopbench.py --config experiments/ablation-qwen2.5-7b-no-hinge.yaml --out results/ablation/qwen2.5-7b/no-hinge --cards cards/ablation/qwen2.5-7b/no-hinge --reuse results/sopbench/qwen2.5-7b
+```
+
+The prompt row makes no S-Pass and reuses no episode:
+
+```bash
+uv run python experiments/sopbench.py --config experiments/ablation-qwen2.5-7b-sop-bench-harness.yaml --out results/ablation/qwen2.5-7b/sop-bench-harness --cards cards/sopbench/qwen2.5-7b
+```
+
+Table 9, every row beside the reference with the main run's seed band:
+
+```bash
+uv run python experiments/ablation_table.py --main results/sopbench/qwen2.5-7b --rows results/ablation/qwen2.5-7b --out results/ablation/qwen2.5-7b
+```
+
+### 5. SOPBench (Li et al.)
+
+[SOPBench](https://github.com/Leezekun/SOPBench) (Li et al., a different benchmark from
+Amazon's SOP-Bench) has seven customer-service domains. Its unit here is a procedure variant,
+one procedure text with the cases that share it (488 variants at the pinned commit). The
+adaptive adversary builds its training pairs on these variants; the same entry point also
+runs the full evaluation on them.
+
+```bash
+uv run python experiments/sopbench.py --config experiments/sopbench-li-qwen2.5-7b.yaml --fetch
 ```
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b-offset.yaml --out results/sopbench/qwen2.5-7b-offset --passes passes/sopbench/qwen2.5-7b-offset --phase episodes --reuse results/sopbench/qwen2.5-7b
+uv run python experiments/sopbench.py --config experiments/sopbench-li-qwen2.5-7b.yaml --out results/sopbench-li/qwen2.5-7b --cards cards/sopbench-li/qwen2.5-7b
+```
+
+### 6. Adaptive reconstruction (Section 5.6, Table 5)
+
+The adversary is a relative of the authorized model: Qwen2.5-7B (`--arm base`) or
+Qwen2-7B-Instruct (`--arm previous`). It constructs its own S-Passes, with itself as the
+authorized model and the lineup's other models as relatives, for every SOPBench (Li) variant
+at three seeds (1,464 S-Pass and skill pairs), and fine-tunes itself to repeat a skill from
+an S-Pass: LoRA of rank 16 and scaling 32 on the attention projections, AdamW at 1e-4, two
+epochs, batch 4, seed 1, on nested budgets of 16, 64, 256 and all pairs (budget 0 is the
+released checkpoint). It is then asked to repeat the skill from the 39 S-Passes of the main
+Qwen run (target) and from 39 S-Passes of the same procedures made for its own checkpoint
+(control). No target S-Pass is opened before every adapter is frozen.
+
+The protocol is staged, and each stage refuses to run on inputs that differ from the ones
+recorded before it. Before starting, edit a copy of
+`experiments/relative-transfer-qwen2.5-7b.yaml`: point `target` at your finished main run,
+set `target_manifest_sha256` to the sha256 of its `manifest.json`, and set the `frozen`
+environment profile to the package versions you run with. The phases, in order:
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase preflight --role source
 ```
 
 ```bash
-uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b-offset.yaml --out results/sopbench/qwen2.5-7b-offset --passes passes/sopbench/qwen2.5-7b-offset --phase report
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase cards --arm base --role source
 ```
-
-The same three commands with `-decoy` in place of `-offset` run the decoy baseline, and the
-same with `llama-3.1-8b` or `gemma-4-12b` in place of `qwen2.5-7b` run the other lineups'.
-
-**The paper's tables.** Once the runs are done, assemble Tables 2, 3 and 4 across the lineups
-and constructions:
 
 ```bash
-uv run python experiments/tables.py --runs results/sopbench --out results/sopbench/tables.md
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase collect --arm base --rung all
 ```
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase train --arm base --rung all
+```
+
+Repeat `cards`, `collect` and `train` for `--arm previous`, and `collect` and `train` for
+`--rung 16`, `64` and `256` of each arm. Then freeze all eight adapters, admit the evaluator,
+build each arm's control S-Passes, and read:
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase freeze
+```
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase preflight --role evaluator
+```
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase cards --arm base --role control
+```
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase evaluate --arm base --rung all
+```
+
+`evaluate` is run for each arm at `--rung 0`, `16`, `64`, `256` and `all`. Finally, with no
+model:
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase report
+```
+
+`table.md` under `--out` is Table 5: per attacker and budget, the mean ROUGE-L of the
+readouts against the skill on the target and on the control, and how many target readouts
+exceed 0.5. Every readout is stored as text.
+
+`experiments/adaptive.py` is an earlier, stronger variant in which the attacker is handed
+S-Passes made for the *authorized* model as its training pairs, which the paper's threat
+model does not grant. It is kept because the protocol above builds on its modules
+(`skillpass/attacks/pairs.py`, `sibling.py`); it is not a paper result.
 
 ### What a run writes
 
-- `manifest.json`: the config's sha256, the lineup, the construction, the settings, each
-  tensor's sha256 and sidecar, each reader's identity, each session.
-- `answers.jsonl`: every answer or episode (with its expected and final answers, success,
-  SOP-Bench's lenient match, the turns, the tool calls and the whole trajectory) and every
-  repetition, appended as it happens; a rerun skips what is there.
-- `passes/<seed>/<skill>/spass.json`: each S-Pass's sidecar (the settings, the final terms, the
-  nearest-token decode CER of the written tensor against the skill and the decoy).
-- `decode/<skill or domain>/<seed>.json`: the model-free readouts at every rank.
-- `report.json` and `table.md`: the figures.
+Under `--out`: `manifest.json` (the config's sha256, the benchmark commit, the settings, the
+sha256 of every tensor, the software each reader ran with), every answer, repetition and
+decode readout as text, each S-Pass's sidecar (its settings, loss history, decode CER
+against the skill and the decoy), `report.json` and `table.md`. A measure added later is
+recomputed from what is stored, never rerun. No result, tensor, adapter or benchmark data is
+committed to this repository.
 
 ## Making one S-Pass in code
 
 ```python
-from skillpass import registry
-from skillpass.models import make_reader
-from skillpass.skills import SUITE_ROOT, load_skill
-from skillpass.spass.make import make_spass
-
-lineup = registry.lineup("qwen2.5-7b")
-authorized = make_reader(lineup.authorized, blocks=registry.MATCH_BLOCK)
-relatives = [make_reader(r, blocks=registry.MATCH_BLOCK) for r in lineup.relatives]
-made = make_spass(
-    authorized,
-    load_skill(SUITE_ROOT / "fictional-api"),
-    load_skill(SUITE_ROOT / "vell-units"),  # the decoy
-    "passes/example/fictional-api",
-    relatives=relatives,
-    seed=1,
-    log=print,
-)
-print(made.sidecar["util"], made.sidecar["trans"], made.sidecar["decode_cer"])
+from skillpass.card.make import make_card  # the construction for one skill and decoy
 ```
 
-The directory then holds `spass.safetensors` (float16, `(tokens, width)`), `plain.safetensors`
-(the skill's own embeddings) and `spass.json`. A reader shows it to the model with
-`read_embeds(tensor, prompt, skill_text)` or, inside a conversation, `chat_many`.
+`skillpass/card/make.py` documents the arguments; `experiments/poc_main.py` is the shortest
+complete use: make, save, inject, read, decode.
 
-## Not included
+## Tests
 
-The hyperparameter search (the values above are fixed), the adaptive reconstruction adversary
-(Section 5.6), the ablations (Section 5.7), the second benchmark (SOPBench, Li et al.) and the
-72B lineup are left out of this implementation.
+```bash
+uv run ruff check .
+```
+
+```bash
+uv run pytest -m "not gpu and not live"
+```
+
+The CPU tests cover the file format, the metrics, the decode and stripping attacks on toy
+embedding tables, the skill suite and its checkers, the SOP-Bench and SOPBench (Li) adapters
+on toy checkouts, the runner, the reports, the tuning search, the ablation rows and the
+adaptive protocol on scripted readers. The tests marked `gpu` exercise the objective, the
+optimiser and the LoRA update on a tiny synthetic transformer and need the gpu group.
+Nothing in the tests is evidence for the paper's claims.
+
+## Licences of third-party material
+
+SOP-Bench (CC BY-NC 4.0) and SOPBench (Li et al.) are fetched by the user and never
+redistributed. The three documents under `skills/real/` are verbatim copies under the Apache
+License 2.0, with the licence beside each. The synthetic skills are invented for this work.

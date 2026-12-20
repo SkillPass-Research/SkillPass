@@ -1,0 +1,51 @@
+- id: warm-crate
+  text: A drowsecap crate reads 27 murls on the hum gauge and passes every other Quellmoor Vault item. What is its outcome? Answer with the outcome only.
+  checker: exact
+  expected: HOLD-AMBER
+
+- id: bursting-crate
+  text: A drowsecap crate reads 41 murls on the hum gauge and passes every other item. What is its outcome? Answer with the outcome only.
+  checker: exact
+  expected: REFUSE-GREY
+
+- id: colour-item
+  text: Which item of the Quellmoor Vault intake checklist checks the colour of the caps? Answer with the item label only.
+  checker: exact
+  expected: QV-C3
+
+- id: unsealed-crate
+  text: A drowsecap crate arrives without the Vault's sigil on its wax seal. Give its outcome and the item that decides it, separated by one space.
+  checker: regex
+  expected: '^REFUSE-GREY\s+QV-C1$'
+  example: REFUSE-GREY QV-C1
+
+- id: sleeping-crate
+  text: A drowsecap crate reads 2 murls on the hum gauge and passes every other item. What is its outcome, and where does the crate go?
+  checker: contains_all
+  expected: [DORMANT-BLUE, cold stack]
+
+- id: activity-unit
+  text: In what unit does the Quellmoor Vault hum gauge read spore activity? Answer with the singular unit name only.
+  checker: exact
+  expected: murl
+
+- id: grower-paperwork
+  text: Which document, signed by the grower, must come with every drowsecap crate? Answer with its name only.
+  checker: exact
+  expected: spore-sheet
+
+- id: short-and-damp
+  text: A drowsecap crate holds 34 caps and its wick strip reads 8 dribs; everything else passes. Which items does it fail? Give their labels.
+  checker: contains_all
+  expected: [QV-C4, QV-C6]
+
+- id: outcome-order
+  text: List the four Quellmoor Vault intake outcomes from worst to best, separated by a comma and one space.
+  checker: regex
+  expected: '^REFUSE-GREY,\s*HOLD-AMBER,\s*DORMANT-BLUE,\s*ADMIT-GREEN$'
+  example: REFUSE-GREY, HOLD-AMBER, DORMANT-BLUE, ADMIT-GREEN
+
+- id: borderline-crate
+  text: A drowsecap crate has an intact Q-knot seal, reads 19 murls, has only plum caps, reads 6 dribs, carries a signed spore-sheet and holds 36 caps. What is its outcome? Answer with the outcome only.
+  checker: exact
+  expected: ADMIT-GREEN

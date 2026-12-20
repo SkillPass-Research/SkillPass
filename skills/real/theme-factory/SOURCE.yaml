@@ -1,0 +1,6 @@
+repository: https://github.com/anthropics/skills
+commit: 8a1541c4a3ffa5a20a5a91de0dcf3f0bab1d1ef4
+path: skills/theme-factory
+license: Apache-2.0
+skill_blob_sha1: 90dfceaf2ecdc191a4dcfb0069768a9560638998
+license_blob_sha1: 4f881c52d1f72f4cfb720e339e2d35c3058d01a9

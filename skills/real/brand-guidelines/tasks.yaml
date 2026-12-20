@@ -1,0 +1,52 @@
+- id: primary-accent
+  text: Under the Anthropic brand guidelines, which hex code is the primary accent colour? Answer with the hex code only.
+  checker: exact
+  expected: "#d97757"
+
+- id: primary-text
+  text: Under the Anthropic brand guidelines, which hex code is used for primary text and dark backgrounds? Answer with the hex code only.
+  checker: exact
+  expected: "#141413"
+
+- id: light-background
+  text: Under the Anthropic brand guidelines, which hex code is used for light backgrounds and for text on dark? Answer with the hex code only.
+  checker: exact
+  expected: "#faf9f5"
+
+- id: subtle-background
+  text: Under the Anthropic brand guidelines, which hex code is used for subtle backgrounds? Answer with the hex code only.
+  checker: exact
+  expected: "#e8e6dc"
+
+- id: secondary-elements
+  text: Under the Anthropic brand guidelines, which main colour is used for secondary elements? Answer as the colour name, a colon, and its hex code.
+  checker: regex
+  expected: '^Mid Gr[ae]y:\s*`?#b0aea5`?$'
+  example: "Mid Gray: #b0aea5"
+
+- id: tertiary-accent
+  text: Under the Anthropic brand guidelines, which accent colour is the tertiary accent? Answer as the colour name, a colon, and its hex code.
+  checker: regex
+  expected: '^Green:\s*`?#788c5d`?$'
+  example: "Green: #788c5d"
+
+- id: heading-size
+  text: Under the Anthropic brand guidelines, from which point size upwards is text styled with the heading font? Answer with the size only, written like 12pt.
+  checker: regex
+  expected: '^24\s?pt\+?$'
+  example: 24pt
+
+- id: shape-accents
+  text: Under the Anthropic brand guidelines, non-text shapes cycle through the accent colours. Give the hex code of every colour they cycle through.
+  checker: contains_all
+  expected: ["#d97757", "#6a9bcc", "#788c5d"]
+
+- id: heading-font
+  text: Under the Anthropic brand guidelines, which font is applied to headings, and which font is used when it is not installed? Name both.
+  checker: contains_all
+  expected: [Poppins, Arial]
+
+- id: colour-class
+  text: Under the Anthropic brand guidelines, colours are applied through a class from a Python library. Name the class and the library.
+  checker: contains_all
+  expected: [RGBColor, python-pptx]

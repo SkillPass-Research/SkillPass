@@ -1,0 +1,26 @@
+name: lantern-style
+kind: formatting_convention
+identifiers:
+  - "%% lantern-note %%"
+  - KINDLE
+  - BLAZE
+  - EMBER
+  - ASHFALL
+  - "::glimmerkin::"
+  - "::duskfennel::"
+  - lumenwing
+  - ">> SIGHTING"
+  - ">> CONDITIONS"
+  - ">> REMARKS"
+  - "(?glim)"
+  - Post Morrow
+  - Post Vellicant
+  - clear-wick
+  - LS-1
+  - LS-2
+  - LS-3
+  - LS-4
+  - LS-5
+  - LS-6
+  - LS-7
+  - LS-8

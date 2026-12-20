@@ -1,0 +1,15 @@
+# Part 2 on SOPBench (Li et al., D44), the second benchmark, with the llama-3.1-8b lineup. Not SOP-Bench
+# (Amazon), which is `sopbench-llama-3.1-8b.yaml`: this one is github.com/Leezekun/SOPBench, seven
+# customer-service domains whose procedures are verbalised from a constraint graph. Its unit is
+# a procedure variant, `<domain>.<function>.v<k>`, with the cases that share its text, pooled in
+# the table under its domain. Fetch it at the pinned commit with `--fetch` into `sopbench_dir`.
+# The construction's settings are the registry's locked values and are never set here.
+benchmark: sopbench-li
+sopbench_dir: ../SOPBench
+sopbench_commit: 8790ed7406acbd22270f90bd1c4038de3fc5db8f
+lineup: llama-3.1-8b
+domains: all
+# Each variant's decoy is a variant of the next domain, never one of its own domain.
+seeds: [1, 2, 3]
+tasks_per_domain: null
+readers: all

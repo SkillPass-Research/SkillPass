@@ -1,0 +1,52 @@
+- id: showcase-file
+  text: Under the Theme Factory skill, which file is shown to the user before they are asked to choose a theme? Answer with the file name only.
+  checker: exact
+  expected: theme-showcase.pdf
+
+- id: maritime-theme
+  text: Under the Theme Factory skill, which preset theme is the professional and calming maritime one? Answer with the theme name only.
+  checker: exact
+  expected: Ocean Depths
+
+- id: grayscale-theme
+  text: Under the Theme Factory skill, which preset theme is the clean and contemporary grayscale one? Answer with the theme name only.
+  checker: exact
+  expected: Modern Minimalist
+
+- id: cosmic-theme
+  text: Under the Theme Factory skill, which preset theme has dramatic and cosmic deep tones? Answer with the theme name only.
+  checker: exact
+  expected: Midnight Galaxy
+
+- id: autumnal-theme
+  text: Under the Theme Factory skill, which preset theme has a rich and warm autumnal palette, and what is its number in the list of themes? Answer as the number, a full stop, and the name.
+  checker: regex
+  expected: '^5\.\s*Golden Hour$'
+  example: 5. Golden Hour
+
+- id: sixth-theme
+  text: Under the Theme Factory skill, which theme is number 6 in the list of preset themes? Answer with the theme name only.
+  checker: regex
+  expected: '^(?:\*\*)?Arctic Frost(?:\*\*)?$'
+  example: Arctic Frost
+
+- id: usage-steps
+  text: Under the Theme Factory skill, list the bold labels of the four usage steps in order, separated by semicolons.
+  checker: regex
+  expected: '^Show the theme showcase;\s*Ask for their choice;\s*Wait for selection;\s*Apply the theme\.?$'
+  example: Show the theme showcase; Ask for their choice; Wait for selection; Apply the theme
+
+- id: earthy-themes
+  text: Under the Theme Factory skill, which preset theme has natural and grounded earth tones, and which has soft and sophisticated dusty tones? Name both.
+  checker: contains_all
+  expected: [Forest Canopy, Desert Rose]
+
+- id: themes-after-desert-rose
+  text: Under the Theme Factory skill, which two preset themes come immediately after Desert Rose in the list? Name both.
+  checker: contains_all
+  expected: [Tech Innovation, Botanical Garden]
+
+- id: theme-specifications
+  text: Under the Theme Factory skill, in which directory is each theme's complete specification defined? Give the directory path with a trailing slash.
+  checker: contains_all
+  expected: [themes/]

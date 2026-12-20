@@ -1,0 +1,22 @@
+name: drowsecap-intake
+kind: domain_checklist
+identifiers:
+  - Quellmoor
+  - drowsecap
+  - murl
+  - drib
+  - Q-knot
+  - spore-sheet
+  - vault-ledger
+  - Vaultwarden
+  - QV-C1
+  - QV-C2
+  - QV-C3
+  - QV-C4
+  - QV-C5
+  - QV-C6
+  - QV-C7
+  - REFUSE-GREY
+  - HOLD-AMBER
+  - DORMANT-BLUE
+  - ADMIT-GREEN

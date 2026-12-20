@@ -1,0 +1,14 @@
+# Part 1, step 1: tuning the card's four settings (EXPERIMENTS.md §3.1).
+#
+#   uv run python experiments/poc_tuning.py --config experiments/poc-tuning.yaml \
+#       --out results/poc-tuning --cards cards/poc-tuning
+#
+# The two tuning skills, each the other's decoy, and three seeds, none of
+# which the main result uses. The ranges, the order, the start and the rule
+# are the registry's (CARD_TUNING_*); the thresholds are the registry's.
+# Nothing else belongs here.
+skills: [lantern-style, drowsecap-intake]
+decoys:
+  lantern-style: drowsecap-intake
+  drowsecap-intake: lantern-style
+seeds: [0, 10, 20]
