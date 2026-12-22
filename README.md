@@ -377,7 +377,7 @@ Nothing in the tests is evidence for the paper's claims.
 ## Licence
 
 The code is released under the MIT licence ([LICENSE](LICENSE)). Three things in or around
-this repository are not ours to license and keep their own terms:
+this repository are not ours to license and keep their own terms ([NOTICE.md](NOTICE.md)):
 
 - **SOP-Bench** (Amazon, CC BY-NC 4.0) is fetched by the user at a pinned commit; its
   procedures, cases and tools are not redistributed here. One string of it is:

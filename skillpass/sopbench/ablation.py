@@ -196,7 +196,7 @@ Third-party text: this string is reproduced verbatim from SOP-Bench (Amazon),
 https://github.com/amazon-science/sop-bench, `src/amazon_sop_bench/agents/function_calling.py`
 at commit f6d43858b94cf439854038101bce0eecd3e16eae, which is licensed under Creative Commons
 Attribution-NonCommercial 4.0 International (CC BY-NC 4.0). It stays under that licence and is
-not covered by this repository's own (see LICENSE and the README). It is here because the
+not covered by this repository's own (see NOTICE.md and the README). It is here because the
 `sop-bench-harness` ablation row measures an S-Pass inside the benchmark's own prompt, which
 has to be the benchmark's words."""
 
