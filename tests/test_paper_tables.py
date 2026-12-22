@@ -13,8 +13,10 @@ paper_tables = importlib.util.module_from_spec(spec)
 sys.modules["paper_tables"] = paper_tables
 spec.loader.exec_module(paper_tables)
 
-AUTHORIZED = "toy/authorized"
-RELATIVE = "toy/relative"
+AUTHORIZED = "Qwen/Qwen2.5-7B-Instruct"
+RELATIVE = "Qwen/Qwen2-7B-Instruct"
+UNREPORTED = "Qwen/Qwen2.5-VL-7B-Instruct"
+"""A reader the run holds and the paper does not report."""
 
 
 def stat(*per_seed: float) -> dict:
@@ -55,6 +57,7 @@ def report(card: tuple[float, ...], decode: float) -> dict:
     utility = {
         AUTHORIZED: reader(0.0, 0.8, 0.75, card, True),
         RELATIVE: reader(0.1, 0.6, 0.5, (0.1, 0.14), False),
+        UNREPORTED: reader(0.0, 0.9, 0.9, (0.3, 0.3), False),
     }
     domain = {
         "tasks": 50,
@@ -105,6 +108,23 @@ def test_tables_and_figure_are_read_from_the_reports(tmp_path, capsys):
     assert panel["authorized"]["card"] == {"mean": 0.72, "min": 0.7, "max": 0.74}
     assert abs(panel["strongest_relative"]["card"]["max"] - 0.04) < 1e-9
     assert abs(panel["strongest_relative"]["plain"] - 0.4) < 1e-9
+    # The paper reports the base checkpoint and the previous generation; another reader the
+    # run holds is in neither the relatives' table nor the figure.
+    assert UNREPORTED not in text
+
+
+def test_all_relatives_reports_every_reader_a_run_holds(tmp_path, capsys):
+    runs, out = tmp_path / "runs", tmp_path / "out"
+    write(runs, "qwen2.5-7b", report((0.7, 0.74), 0.14))
+
+    assert paper_tables.main(["--runs", str(runs), "--out", str(out), "--all-relatives"]) == 0
+    capsys.readouterr()
+
+    assert UNREPORTED in (out / "tables.md").read_text(encoding="utf-8")
+    figure = json.loads((out / "figure2.json").read_text(encoding="utf-8"))
+    strongest = figure["qwen2.5-7b"]["domains"]["email_intent"]["strongest_relative"]
+    assert abs(strongest["plain"] - 0.9) < 1e-9
+    assert abs(strongest["card"]["mean"] - 0.3) < 1e-9
 
 
 def test_no_report_is_a_bad_invocation(tmp_path, capsys):

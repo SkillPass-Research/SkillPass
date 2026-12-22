@@ -431,8 +431,11 @@ def write_report(cfg: Config, out: Path) -> dict:
             "not a repair of the prior authorized-pair attack."
         ),
         "",
-        "| Arm / eval source / rung | N | CER | Decoy CER | ROUGE-L | Floor | Truncated |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        (
+            "| Arm / eval source / rung | N | CER | Decoy CER | ROUGE-L "
+            f"| > {registry.ADAPTIVE_READ_ROUGE_L} | Floor | Truncated |"
+        ),
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for arm in rt.ARMS:
         for source in ("target", "control"):
@@ -440,11 +443,12 @@ def write_report(cfg: Config, out: Path) -> dict:
                 key = f"{arm}/{source}/{rung}"
                 g = groups.get(key)
                 lines.append(
-                    f"| {key} | missing | n/a | n/a | n/a | n/a | n/a |"
+                    f"| {key} | missing | n/a | n/a | n/a | n/a | n/a | n/a |"
                     if not g
                     else (
                         f"| {key} | {g['count']} | {g['cer_mean']:.3f} | "
                         f"{g['decoy_cer_mean']:.3f} | {g['skill_scores']['rougeL']:.3f} | "
+                        f"{g['read']}/{g['count']} | "
                         f"{g['floor']['rougeL']:.3f} | {g['truncated']} |"
                     )
                 )

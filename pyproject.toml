@@ -2,6 +2,7 @@
 name = "skillpass"
 version = "0.1.0"
 description = "Recode agent skill documents so that only one authorized backbone model can use them."
+license = { file = "LICENSE" }
 requires-python = ">=3.12,<3.13"
 dependencies = [
     # The default group stays light enough for a hosted runner to install in

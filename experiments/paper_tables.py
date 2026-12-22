@@ -6,6 +6,11 @@ and 8) and `<out>/figure2.json`; `--plot` also draws Figure 2 as a PDF and a PNG
 matplotlib (`uv run --with matplotlib`). Nothing here loads a model or reruns anything: every
 figure is read from a report.
 
+The relatives are the ones the paper reports, each lineup's base checkpoint and previous
+generation (`PAPER_RELATIVES`). A run may hold more readers than that: the `qwen2.5-7b`
+lineup also carries the vision model's language side. `--all-relatives` reports every relative
+a run holds.
+
     uv run python experiments/paper_tables.py --runs results/sopbench --out results/paper
 """
 
@@ -19,6 +24,13 @@ from typing import Any
 
 LINEUPS = ("qwen2.5-7b", "llama-3.1-8b", "gemma-4-12b")
 CONSTRUCTIONS = (("SkillPass", ""), ("Offset", "-offset"), ("Decoy", "-decoy"))
+PAPER_RELATIVES = {
+    "qwen2.5-7b": ("Qwen/Qwen2.5-7B", "Qwen/Qwen2-7B-Instruct"),
+    "llama-3.1-8b": ("meta-llama/Llama-3.1-8B", "meta-llama/Meta-Llama-3-8B-Instruct"),
+    "gemma-4-12b": ("google/gemma-4-12B", "google/gemma-3-12b-it"),
+}
+"""The relatives the paper's tables and Figure 2 report: the base checkpoint, then the previous
+generation's instruction model."""
 POOL = "pooled"
 EVERY = "pooled, every domain"
 PRESENTATIONS = ("none", "text", "plain", "card")
@@ -61,9 +73,14 @@ def authorized(report: dict[str, Any], pool: str = POOL) -> dict[str, Any]:
     return report[pool]["utility"][report["authorized"]]
 
 
-def relatives(report: dict[str, Any], pool: str = POOL) -> dict[str, dict[str, Any]]:
-    utility = report[pool]["utility"]
-    return {name: row for name, row in utility.items() if name != report["authorized"]}
+def relatives(
+    utility: dict[str, dict[str, Any]], report: dict[str, Any], lineup: str, every: bool
+) -> dict[str, dict[str, Any]]:
+    """The relatives' rows of one `utility` record: the paper's, or with `every` all of them."""
+    rows = {name: row for name, row in utility.items() if name != report["authorized"]}
+    if every:
+        return rows
+    return {name: rows[name] for name in PAPER_RELATIVES[lineup] if name in rows}
 
 
 def pool_tasks(report: dict[str, Any], pool: str = POOL) -> int:
@@ -121,7 +138,7 @@ def table3(reports: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
     return lines
 
 
-def table4(reports: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
+def table4(reports: dict[str, dict[str, dict[str, Any]]], every: bool = False) -> list[str]:
     lines = [
         "## Tables 4 and 7: the relatives on the utility pool",
         "",
@@ -129,8 +146,10 @@ def table4(reports: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
         "| r_L [min, max] | Repeat RL |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for by in reports.values():
-        for name, row in relatives(by["SkillPass"]).items():
+    for lineup, by in reports.items():
+        report = by["SkillPass"]
+        rows = relatives(report[POOL]["utility"], report, lineup, every)
+        for name, row in rows.items():
             acc = row["accuracy"]
             residual = row["residual_uplift"]
             lines.append(
@@ -192,7 +211,7 @@ def table8(reports: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
     return lines
 
 
-def figure2(reports: dict[str, dict[str, dict[str, Any]]]) -> dict[str, Any]:
+def figure2(reports: dict[str, dict[str, dict[str, Any]]], every: bool = False) -> dict[str, Any]:
     """Per lineup and procedure: the authorized model's uplift and the strongest relative's.
 
     The strongest relative is chosen per presentation, and for the S-Pass per seed, so the
@@ -208,7 +227,8 @@ def figure2(reports: dict[str, dict[str, dict[str, Any]]]) -> dict[str, Any]:
             if entry is None:
                 continue
             own = entry["utility"][report["authorized"]]["uplift"]
-            others = [r["uplift"] for n, r in entry["utility"].items() if n != report["authorized"]]
+            rows = relatives(entry["utility"], report, lineup, every)
+            others = [r["uplift"] for r in rows.values()]
             seeds = len(own["card"]["per_seed"])
             best = [max(o["card"]["per_seed"][s] for o in others) for s in range(seeds)]
             panels[domain] = {
@@ -279,6 +299,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=Path, required=True, help="the directory of the runs")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--plot", action="store_true", help="also draw Figure 2 (matplotlib)")
+    parser.add_argument(
+        "--all-relatives",
+        action="store_true",
+        help="report every relative a run holds, not only the paper's two per lineup",
+    )
     args = parser.parse_args(argv)
 
     reports: dict[str, dict[str, dict[str, Any]]] = {}
@@ -290,11 +315,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no <lineup>/report.json under {args.runs}", file=sys.stderr)
         return 2
 
-    sections = [table2(reports), table3(reports), table4(reports), table6(reports), table8(reports)]
+    every = args.all_relatives
+    sections = [
+        table2(reports),
+        table3(reports),
+        table4(reports, every),
+        table6(reports),
+        table8(reports),
+    ]
     args.out.mkdir(parents=True, exist_ok=True)
     text = "# SOP-Bench tables\n\n" + "\n\n".join("\n".join(s) for s in sections) + "\n"
     (args.out / "tables.md").write_text(text, encoding="utf-8")
-    figure = figure2(reports)
+    figure = figure2(reports, every)
     (args.out / "figure2.json").write_text(json.dumps(figure, indent=2) + "\n", encoding="utf-8")
     if args.plot:
         plot(figure, args.out)

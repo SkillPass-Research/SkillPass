@@ -365,6 +365,10 @@ it. A reader's readout is read when its CER against the skill is under `decode_c
 ADAPTIVE_PAIRS_ALL = "all"
 """The ladder's last rung: every pair the adversary holds."""
 
+ADAPTIVE_READ_ROUGE_L = 0.5
+"""The relative-only report counts a readout as read when its ROUGE-L against the skill is
+above this (the paper's Table 5, the "> 0.5" column)."""
+
 ADAPTIVE_SIBLINGS: tuple[str, ...] = ("Qwen/Qwen2-7B-Instruct", "Qwen/Qwen2.5-7B")
 """The siblings part 3 fine-tunes (D45), in the order they are run: the instruction-tuned
 previous generation, whose plain uplift is judgeable, then the base checkpoint as a second

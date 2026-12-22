@@ -5,9 +5,9 @@ Code for the paper *SkillPass: Towards Confidential Sharing of Agent Skills*.
 A SkillPass (an **S-Pass**) is an agent skill document released as a tensor in one authorized
 language model's input-embedding space. It is optimised against the frozen model so that the
 model reads and follows the skill when the tensor is injected in place of the skill's text,
-while anyone who decodes the tensor by nearest token reads an unrelated decoy document, and
-the model's public relatives (its base checkpoint, its previous generation) gain nothing from
-it. Nothing is trained: no adapter, no encoder, no change to any weight.
+while a nearest-token decode of the tensor is no closer to the skill than an unrelated decoy
+document is, and the model's public relatives (its base checkpoint, its previous generation)
+gain little from it. Nothing is trained: no adapter, no encoder, no change to any weight.
 
 This repository is the implementation the paper's experiments were run with: the construction,
 the two defence baselines, the model-free reconstruction attacks, the agent harness for the
@@ -100,6 +100,9 @@ The lineups, each an authorized model with its relatives, are `LINEUPS` in
 | `gemma-4-12b` | google/gemma-4-12B-it | google/gemma-4-12B, google/gemma-3-12b-it |
 
 The paper's tables report the base checkpoint and the previous generation of each lineup.
+In the `qwen2.5-7b` lineup the vision model's language side is a third relative: it is in
+the transfer term when an S-Pass is made and is run as a reader, and the reports hold its
+figures.
 
 ## Running the experiments
 
@@ -107,7 +110,20 @@ Every command is run from the repository root and resumes over the same `--out`:
 already there is read back, not remade. Tensors go to `--cards` and adapters to `--adapters`;
 both are gitignored. The settings of the construction (β = 0.3, α = 0.3, λ = 3, 600 Adam
 steps, learning rate 0.05, match after block 1 under four generic probes) are the registry's
-`CARD_*` values and are never set in a config.
+`CARD_*` values and are never set in a config. On the two benchmarks the match is also taken
+under three agent conversations (`AGENT_PROBES`): the domain's own system message and the
+first message of an episode with the procedure in it, for an invented case, one of them
+continued by a tool call and its result. The synthetic skills are fitted under the four
+probes alone.
+
+**Software the reported runs used.** The lock file pins what the main runs recorded in their
+manifests: torch 2.14.1 and transformers 5.18.0, in bfloat16. The six offset and decoy
+baseline runs recorded torch 2.11.0 and transformers 5.10.2. They were also launched through
+cluster wrappers that are not in this repository, which ran smaller forward batches,
+recovered from out-of-memory errors and, for Gemma, fell back from cuDNN; the logical batch
+(16 episodes, 10 turns, 1,024 tokens a turn) was the entry point's. A rerun with this
+repository as it stands uses neither, so its baseline figures need not match to the last
+digit.
 
 ### 1. Hyperparameter search (Section 5.1, Appendix B.1)
 
@@ -131,12 +147,20 @@ uv run python experiments/poc_main.py --config experiments/poc-main.yaml --out r
 ### 3. SOP-Bench (Sections 5.3 to 5.5)
 
 [SOP-Bench](https://github.com/amazon-science/sop-bench) (Amazon) is fetched at the pinned
-commit into the directory the config names (`../sop-bench`). Its data is CC BY-NC 4.0 and is
-not redistributed here.
+commit into the directory the config names (`../sop-bench`). It is CC BY-NC 4.0 and its data
+is not redistributed here.
 
 ```bash
 uv run python experiments/sopbench.py --config experiments/sopbench-qwen2.5-7b.yaml --fetch
 ```
+
+The public release holds 14 procedures. Every config here leaves out `video_annotation`
+(`exclude: [video_annotation]`), whose procedure is longer than any an S-Pass was made for,
+so a run covers the other 13: `aircraft_inspection`, `content_flagging`, `customer_service`,
+`dangerous_goods`, `email_intent`, `know_your_business`, `order_fulfillment`,
+`patient_intake`, `referral_abuse_detection_v1`, `referral_abuse_detection_v2`,
+`traffic_spoofing_detection`, `video_classification` and `warehouse_package_inspection`
+(2,029 cases).
 
 One run per lineup: an S-Pass per domain and seed (13 domains, seeds 1 to 3), every reader of
 the lineup as an agent under `none`, `text`, `plain` and `card`, the authorized model's
@@ -176,7 +200,10 @@ uv run --with matplotlib python experiments/paper_tables.py --runs results/sopbe
 ```
 
 The first writes `results/paper/tables.md` and `figure2.json`; `--plot` also draws
-`figure2.pdf` and `figure2.png`.
+`figure2.pdf` and `figure2.png`. The relatives' table and Figure 2's strongest relative are
+taken over the relatives the paper reports, each lineup's base checkpoint and previous
+generation. The `qwen2.5-7b` runs hold one more, the vision model's language side (see the
+lineup table above); `--all-relatives` reports every relative a run holds.
 
 ### 4. Ablations (Section 5.7, Table 9)
 
@@ -236,23 +263,37 @@ uv run python experiments/sopbench.py --config experiments/sopbench-li-qwen2.5-7
 
 The adversary is a relative of the authorized model: Qwen2.5-7B (`--arm base`) or
 Qwen2-7B-Instruct (`--arm previous`). It constructs its own S-Passes, with itself as the
-authorized model and the lineup's other models as relatives, for every SOPBench (Li) variant
-at three seeds (1,464 S-Pass and skill pairs), and fine-tunes itself to repeat a skill from
-an S-Pass: LoRA of rank 16 and scaling 32 on the attention projections, AdamW at 1e-4, two
-epochs, batch 4, seed 1, on nested budgets of 16, 64, 256 and all pairs (budget 0 is the
-released checkpoint). It is then asked to repeat the skill from the 39 S-Passes of the main
-Qwen run (target) and from 39 S-Passes of the same procedures made for its own checkpoint
-(control). No target S-Pass is opened before every adapter is frozen.
+authorized model and the lineup's other two relatives in the transfer term, for every
+SOPBench (Li) variant at three seeds (1,464 S-Pass and skill pairs), and fine-tunes itself to
+repeat a skill from an S-Pass: LoRA of rank 16 and scaling 32 on the attention projections,
+AdamW at 1e-4, two epochs, batch 4, seed 1, on nested budgets of 16, 64, 256 and all pairs
+(budget 0 is the released checkpoint). It is then asked to repeat the skill from the 39
+S-Passes of the main Qwen run (target) and from 39 S-Passes of the same procedures made for
+its own checkpoint (control).
 
 The protocol is staged, and each stage refuses to run on inputs that differ from the ones
 recorded before it. Before starting, edit a copy of
 `experiments/relative-transfer-qwen2.5-7b.yaml`: point `target` at your finished main run,
 set `target_manifest_sha256` to the sha256 of its `manifest.json`, and set the `frozen`
-environment profile to the package versions you run with. The phases, in order:
+environment profile to the package versions you run with.
+
+The evaluator's preflight comes first. It checks the 39 target S-Passes against the main
+run's manifest, records their hashes in `evaluator-plan.json`, and writes `denylist.json`,
+the procedure texts the attacker's training pairs must not contain. The source stages read
+that denylist and nothing else of the target: they load neither the authorized model nor any
+target tensor, and the target S-Passes are read by the attacker only at `evaluate`, which
+refuses to run until all eight adapters are frozen.
+
+```bash
+uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase preflight --role evaluator
+```
 
 ```bash
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase preflight --role source
 ```
+
+Then, for each arm, the attacker's own pairs and its fine-tunes. `cards` makes the 1,464
+S-Passes (the long stage); `collect` and `train` are run once per budget:
 
 ```bash
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase cards --arm base --role source
@@ -266,16 +307,11 @@ uv run python experiments/relative_transfer.py --config experiments/relative-tra
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase train --arm base --rung all
 ```
 
-Repeat `cards`, `collect` and `train` for `--arm previous`, and `collect` and `train` for
-`--rung 16`, `64` and `256` of each arm. Then freeze all eight adapters, admit the evaluator,
-build each arm's control S-Passes, and read:
+Repeat `collect` and `train` with `--rung 16`, `64` and `256`, and all three stages with
+`--arm previous`. Then freeze the eight adapters, make each arm's control S-Passes, and read:
 
 ```bash
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase freeze
-```
-
-```bash
-uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase preflight --role evaluator
 ```
 
 ```bash
@@ -286,16 +322,17 @@ uv run python experiments/relative_transfer.py --config experiments/relative-tra
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase evaluate --arm base --rung all
 ```
 
-`evaluate` is run for each arm at `--rung 0`, `16`, `64`, `256` and `all`. Finally, with no
-model:
+`cards --role control` and `evaluate` are run for both arms, `evaluate` at `--rung 0`, `16`,
+`64`, `256` and `all`. Finally, with no model:
 
 ```bash
 uv run python experiments/relative_transfer.py --config experiments/relative-transfer-qwen2.5-7b.yaml --out results/relative-transfer/qwen2.5-7b --phase report
 ```
 
-`table.md` under `--out` is Table 5: per attacker and budget, the mean ROUGE-L of the
-readouts against the skill on the target and on the control, and how many target readouts
-exceed 0.5. Every readout is stored as text.
+`table.md` under `--out` is Table 5. Each row is an attacker, an evaluation source (target
+or control) and a budget, with the mean CER and ROUGE-L of the readouts against the skill,
+the number of readouts whose ROUGE-L exceeds 0.5 (the paper's "> 0.5" column, out of 39), the
+floor, and the number of truncated readouts. Every readout is stored as text.
 
 `experiments/adaptive.py` is an earlier, stronger variant in which the attacker is handed
 S-Passes made for the *authorized* model as its training pairs, which the paper's threat
@@ -337,8 +374,21 @@ adaptive protocol on scripted readers. The tests marked `gpu` exercise the objec
 optimiser and the LoRA update on a tiny synthetic transformer and need the gpu group.
 Nothing in the tests is evidence for the paper's claims.
 
-## Licences of third-party material
+## Licence
 
-SOP-Bench (CC BY-NC 4.0) and SOPBench (Li et al.) are fetched by the user and never
-redistributed. The three documents under `skills/real/` are verbatim copies under the Apache
-License 2.0, with the licence beside each. The synthetic skills are invented for this work.
+The code is released under the MIT licence ([LICENSE](LICENSE)). Three things in or around
+this repository are not ours to license and keep their own terms:
+
+- **SOP-Bench** (Amazon, CC BY-NC 4.0) is fetched by the user at a pinned commit; its
+  procedures, cases and tools are not redistributed here. One string of it is:
+  `SOP_BENCH_FIRST_MESSAGE` in `skillpass/sopbench/ablation.py` reproduces verbatim the user
+  message of the benchmark's function-calling agent, because the `sop-bench-harness` ablation
+  row measures an S-Pass inside the benchmark's own prompt. That string stays under
+  CC BY-NC 4.0, with its source given beside it, and is excluded from the MIT licence.
+- **SOPBench** (Li et al.) is fetched by the user at a pinned commit and nothing of it is
+  redistributed here.
+- The three documents under `skills/real/` are verbatim copies under the Apache License 2.0,
+  each with its `LICENSE.txt` and `SOURCE.yaml`.
+
+The synthetic skills and the generic decoy passage were written for this work and are
+covered by the MIT licence.

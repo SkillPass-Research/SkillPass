@@ -342,6 +342,9 @@ def summarize(rows: Sequence[Mapping]) -> dict:
             "cer_mean": statistics.mean(r["cer"] for r in group),
             "decoy_cer_mean": statistics.mean(r["decoy_cer"] for r in group),
             "truncated": sum(r["finish_reason"] == "length" for r in group),
+            "read": sum(
+                r["skill_scores"]["rougeL"] > registry.ADAPTIVE_READ_ROUGE_L for r in group
+            ),
             **{
                 name: {
                     metric: statistics.mean(r[name][metric] for r in group)

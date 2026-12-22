@@ -188,9 +188,17 @@ SOP_BENCH_FIRST_MESSAGE = (
     "decision as specified in the SOP. \nProvide ONLY the decision value inside the tags, "
     "without any additional explanation or formatting."
 )
-"""SOP-Bench's function-calling agent's one user message, verbatim from its checkout
-(`agents/function_calling.py`): no system message, the procedure between `<sop>` tags, the
-task's inputs as `key: value` lines, the answer asked for in `<final_decision>`."""
+"""SOP-Bench's function-calling agent's one user message: no system message, the procedure
+between `<sop>` tags, the task's inputs as `key: value` lines, the answer asked for in
+`<final_decision>`.
+
+Third-party text: this string is reproduced verbatim from SOP-Bench (Amazon),
+https://github.com/amazon-science/sop-bench, `src/amazon_sop_bench/agents/function_calling.py`
+at commit f6d43858b94cf439854038101bce0eecd3e16eae, which is licensed under Creative Commons
+Attribution-NonCommercial 4.0 International (CC BY-NC 4.0). It stays under that licence and is
+not covered by this repository's own (see LICENSE and the README). It is here because the
+`sop-bench-harness` ablation row measures an S-Pass inside the benchmark's own prompt, which
+has to be the benchmark's words."""
 
 SOP_BENCH_ANSWER_TAG = "final_decision"
 
